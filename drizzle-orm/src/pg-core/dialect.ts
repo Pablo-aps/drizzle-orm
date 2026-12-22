@@ -421,14 +421,8 @@ export class PgDialect {
 		if (lockingClause) {
 			const clauseSql = sql` for ${sql.raw(lockingClause.strength)}`;
 			if (lockingClause.config.of) {
-				clauseSql.append(
-					sql` of ${
-						sql.join(
-							Array.isArray(lockingClause.config.of) ? lockingClause.config.of : [lockingClause.config.of],
-							sql`, `,
-						)
-					}`,
-				);
+				const tables = Array.isArray(lockingClause.config.of) ? lockingClause.config.of : [lockingClause.config.of];
+				clauseSql.append(sql` of ${sql.join(tables.map((table) => sql.identifier(getTableName(table))), sql`, `)}`);
 			}
 			if (lockingClause.config.noWait) {
 				clauseSql.append(sql` nowait`);

@@ -2260,6 +2260,33 @@ export function tests() {
 			}
 		});
 
+		test('mySchema :: select for update of schema-qualified table', async (ctx) => {
+			const { db } = ctx.pg;
+			await db.insert(users2MySchemaTable).values({ name: 'John' });
+
+			const query = db.select({ name: users2MySchemaTable.name })
+				.from(users2MySchemaTable)
+				.for('update', { of: users2MySchemaTable });
+
+			expect(await query).toEqual([{ name: 'John' }]);
+			expect(query.toSQL().sql).toBe('select "name" from "mySchema"."users2" for update of "users2"');
+		});
+
+		test('mySchema :: select for share of schema-qualified and aliased tables', async (ctx) => {
+			const { db } = ctx.pg;
+			await db.insert(citiesMySchemaTable).values({ id: 1, name: 'London' });
+			await db.insert(users2MySchemaTable).values({ name: 'John', cityId: 1 });
+			const cityAlias = alias(citiesMySchemaTable, 'city');
+
+			const query = db.select({ name: users2MySchemaTable.name, city: cityAlias.name })
+				.from(users2MySchemaTable)
+				.innerJoin(cityAlias, eq(users2MySchemaTable.cityId, cityAlias.id))
+				.for('share', { of: [users2MySchemaTable, cityAlias], noWait: true });
+
+			expect(await query).toEqual([{ name: 'John', city: 'London' }]);
+			expect(query.toSQL().sql).toMatch(/ for share of "users2", "city" nowait$/);
+		});
+
 		test('having', async (ctx) => {
 			const { db } = ctx.pg;
 
